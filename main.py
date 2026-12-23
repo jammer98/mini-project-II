@@ -22,6 +22,11 @@ class briefResponse(BaseModel):
 @app.post("/brief", response_model=briefResponse)
 async def create_breif(request: BriefRequest):
 
+    try:
+        await r.incr("counter:request_count")
+    except redis.RedisError:
+        pass
+
     cache_key = f"brief:{request.url}:{request.max_length}"
 
     cached = None # default value for cached variable
@@ -38,6 +43,11 @@ async def create_breif(request: BriefRequest):
     await asyncio.sleep(3)
 
     fake_summary = f"This is a fake summary of {request.url}"
+    token_count = len(fake_summary.split())
+    try:
+        await r.incr("counter:token_count", amount=token_count)
+    except redis.RedisError:
+        pass
 
     response =  briefResponse(
         url=str(request.url),
