@@ -21,9 +21,16 @@ class briefResponse(BaseModel):
 
 @app.post("/brief", response_model=briefResponse)
 async def create_breif(request: BriefRequest):
+
     cache_key = f"brief:{request.url}:{request.max_length}"
 
-    cached = await r.get(cache_key)
+    cached = None # default value for cached variable
+
+    try: # this block is for redis dies before the get , and we can do the real work and assume nothing is cached
+        cached = await r.get(cache_key)
+    except redis.RedisError:
+        pass
+
     if cached is not None:
         data = json.loads(cached)
         return briefResponse(**data)
@@ -38,7 +45,10 @@ async def create_breif(request: BriefRequest):
         length=len(fake_summary),
     )
 
-    await r.set(cache_key, response.model_dump_json(), ex=30)
+    try: # this block is for redis dies before the set , and we can do the real work and assume nothing is cached
+        await r.set(cache_key, response.model_dump_json(), ex=30)
+    except redis.RedisError:
+        pass
 
     return response
     
